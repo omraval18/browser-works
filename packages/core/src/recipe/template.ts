@@ -142,7 +142,20 @@ export function templateRefs(v: unknown): string[] {
   return out;
 }
 
-export function evalCondition(c: Condition, scope: TemplateScope): boolean {
+/** Evaluate a condition. For "some", also return the matching item. */
+export function evalCondition(c: Condition, scope: TemplateScope): { ok: boolean; match?: unknown } {
+  if (c.op === 'some') {
+    const list = render(c.left, scope, { strict: false });
+    if (!Array.isArray(list) || !c.where) return { ok: false };
+    const want = render(c.where.equals, scope, { strict: false });
+    const norm = (x: unknown) => (typeof x === 'string' ? x.trim().toLowerCase() : x);
+    const match = list.find((it) => norm(getPath(it, parsePath(c.where!.path))) === norm(want));
+    return match === undefined ? { ok: false } : { ok: true, match };
+  }
+  return { ok: evalSimple(c, scope) };
+}
+
+function evalSimple(c: Condition, scope: TemplateScope): boolean {
   const v = render(c.left, scope, { strict: false });
   switch (c.op) {
     case 'exists':
@@ -161,5 +174,7 @@ export function evalCondition(c: Condition, scope: TemplateScope): boolean {
       return Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && v !== '';
     case 'empty':
       return Array.isArray(v) ? v.length === 0 : v === undefined || v === null || v === '';
+    default:
+      return false;
   }
 }

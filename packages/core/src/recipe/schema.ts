@@ -17,8 +17,10 @@ export type Locator = z.infer<typeof Locator>;
 
 export const Condition = z.object({
   left: z.string().describe('a template, for example {{steps.find.answer.items[0].id}}'),
-  op: z.enum(['exists', 'notExists', 'eq', 'ne', 'gt', 'lt', 'nonEmpty', 'empty']),
+  op: z.enum(['exists', 'notExists', 'eq', 'ne', 'gt', 'lt', 'nonEmpty', 'empty', 'some']),
   right: z.unknown().optional(),
+  /** For op "some": an item of the left array whose field equals a template value. */
+  where: z.object({ path: z.string(), equals: z.string() }).optional(),
 });
 export type Condition = z.infer<typeof Condition>;
 
