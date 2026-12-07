@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.data/
+out/
+test-output/
+.DS_Store
+.pnpm-store/
