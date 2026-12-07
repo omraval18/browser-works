@@ -112,6 +112,7 @@ export class InProcessEngine implements Engine {
   async waitForEvent(key: string, timeoutMs: number): Promise<unknown> {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
+      if (this.stopping) throw new EventTimeout('engine stopping');
       const [row] = await this.db.select().from(events).where(eq(events.key, key));
       if (row) return row.payload;
       await new Promise((r) => setTimeout(r, 200));

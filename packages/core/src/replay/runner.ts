@@ -287,10 +287,14 @@ async function runRequest(ctx: RunContext, step: RequestStep, scope: TemplateSco
   const baseUrl = renderUrl(step.url, scope);
   const body = bodyString(step, scope);
   const check = (status: number, answer: unknown) => {
-    if (!step.expect.status.includes(status)) throw new RunError('step_failed', `${step.id}: status ${status}, expected ${step.expect.status.join('/')}`);
+    if (!step.expect.status.includes(status)) {
+      // A write endpoint that is gone or now rejects the recorded shape: the API changed, nothing was written.
+      if (step.sensitive && [400, 404, 405, 410, 422].includes(status)) throw new RunError('schema_change', `${step.id}: status ${status}, expected ${step.expect.status.join('/')}`, false, undefined, false);
+      throw new RunError('step_failed', `${step.id}: status ${status}, expected ${step.expect.status.join('/')}`);
+    }
     if (step.expect.schema) {
       const v = validate(step.expect.schema, answer);
-      if (!v.ok) throw new RunError('schema_change', `${step.id}: answer does not match the recorded schema (${v.error})`);
+      if (!v.ok) throw new RunError('schema_change', `${step.id}: answer does not match the recorded schema (${v.error})`, false, undefined, step.sensitive ? status < 300 : undefined);
     }
   };
   if (!step.paginate) {
@@ -429,6 +433,26 @@ export async function runItem(ctx: RunContext): Promise<ItemResult> {
             }
             if (e instanceof RunError && e.cls === 'schema_change') {
               await ctx.onSchemaChange?.(step.id, e.message);
+              // Read back through the duplicate guard: did the record get written?
+              const readBack = async (): Promise<unknown> => {
+                if (!step.verifyWith || !step.skipIf) return undefined;
+                const read = recipe.steps.find((s) => s.id === step.verifyWith);
+                if (read?.kind !== 'request') return undefined;
+                scope.steps[read.id] = { answer: await runRequest(ctx, read, scope).catch(() => undefined) };
+                const c = evalCondition(step.skipIf, scope);
+                return c.ok ? c.match : undefined;
+              };
+              if (step.sensitive) {
+                const existing = await readBack();
+                if (existing !== undefined) {
+                  // The write happened (only its answer changed). Never write twice.
+                  ctx.logger.log('warn', `schema change at ${step.id}, but the record exists; using the read-back`);
+                  report.status = 'fallback';
+                  answer = existing;
+                  break;
+                }
+                if (e.applied) throw new RunError('unknown_write_state', `${step.id}: the write answered 2xx with a new shape and no read-back found the record`);
+              }
               const fb = step.fallback ? recipe.ui.fallbacks[step.fallback] : undefined;
               if (!fb) throw e;
               ctx.logger.log('warn', `schema change at ${step.id}; trying the UI fallback`);
@@ -437,16 +461,7 @@ export async function runItem(ctx: RunContext): Promise<ItemResult> {
                 else await runHuman(ctx, u);
               }
               report.status = 'fallback';
-              answer = undefined;
-              if (step.verifyWith && step.skipIf) {
-                // Read back the record the UI created.
-                const read = recipe.steps.find((s) => s.id === step.verifyWith);
-                if (read?.kind === 'request') {
-                  scope.steps[read.id] = { answer: await runRequest(ctx, read, scope).catch(() => undefined) };
-                  const c = evalCondition(step.skipIf, scope);
-                  answer = c.ok ? c.match : undefined;
-                }
-              }
+              answer = await readBack();
               break;
             }
             throw e;

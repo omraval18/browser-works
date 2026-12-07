@@ -37,6 +37,12 @@ export interface MockCrmConfig {
   fail5xx: number;
   /** When true, GET /api/contacts returns a different shape (schema change). */
   schemaV2: boolean;
+  /** The next N POST /api/contacts calls return 503 without creating anything. */
+  failNextCreate: number;
+  /** When true, POST /api/contacts answers with a different shape (it still creates the contact). */
+  createAnswerV2: boolean;
+  /** Site migration: POST /api/contacts returns 410 Gone, and the page's form uses /api/v2/contacts. */
+  apiV2Only: boolean;
 }
 
 interface Session {
@@ -66,6 +72,9 @@ export const DEFAULT_CONFIG: MockCrmConfig = {
   botBlock: false,
   fail5xx: 0,
   schemaV2: false,
+  failNextCreate: 0,
+  createAnswerV2: false,
+  apiV2Only: false,
 };
 
 const FIRST = ['Ada', 'Grace', 'Alan', 'Linus', 'Barbara', 'Ken', 'Margaret', 'Dennis', 'Frances', 'Edsger'];
@@ -202,7 +211,7 @@ export function createMockCrm(initial: Partial<MockCrmConfig> = {}): Omit<MockCr
   app.get('/contacts/new', (c) => {
     const g = pageGuard(c);
     if (g instanceof Response) return g;
-    return c.html(newContactPage(g.csrf));
+    return c.html(newContactPage(g.csrf, state.config.apiV2Only ? '/api/v2/contacts' : '/api/contacts'));
   });
 
   // Tracking endpoint: sets extra cookies. Real sites do this a lot.
@@ -271,7 +280,11 @@ export function createMockCrm(initial: Partial<MockCrmConfig> = {}): Omit<MockCr
     return c.json({ items, page, pageSize, total, totalPages });
   });
 
-  app.post('/api/contacts', async (c) => {
+  const createContact = async (c: any) => {
+    if (state.config.failNextCreate > 0) {
+      state.config.failNextCreate--;
+      return c.json({ error: 'unavailable' }, 503);
+    }
     const body = (await c.req.json().catch(() => null)) as Partial<Contact> | null;
     if (!body || typeof body.email !== 'string' || !body.email.includes('@') || typeof body.name !== 'string' || !body.name) {
       return c.json({ error: 'invalid', fields: ['name', 'email'] }, 422);
@@ -284,8 +297,11 @@ export function createMockCrm(initial: Partial<MockCrmConfig> = {}): Omit<MockCr
       updatedAt: new Date().toISOString(),
     };
     state.contacts.push(contact);
+    if (state.config.createAnswerV2) return c.json({ result: { contactId: contact.id } }, 201);
     return c.json(contact, 201);
-  });
+  };
+  app.post('/api/contacts', async (c) => (state.config.apiV2Only ? c.json({ error: 'gone', use: '/api/v2/contacts' }, 410) : createContact(c)));
+  app.post('/api/v2/contacts', createContact);
 
   function reset() {
     state.contacts = seedContacts();

@@ -79,7 +79,8 @@ export function attachScreencast(app: BrowserWorks) {
         } else {
           const special = KEYS[msg.key];
           if (msg.event === 'keyDown') {
-            if (special) await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: msg.key, code: special.code, windowsVirtualKeyCode: special.keyCode });
+            if (msg.key === 'Enter') await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r', unmodifiedText: '\r' });
+            else if (special) await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: msg.key, code: special.code, windowsVirtualKeyCode: special.keyCode });
             else if (typeof msg.text === 'string' && msg.text.length === 1) await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: msg.key, text: msg.text, unmodifiedText: msg.text });
           } else if (msg.event === 'keyUp') {
             await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: msg.key, code: special?.code ?? msg.code, windowsVirtualKeyCode: special?.keyCode });

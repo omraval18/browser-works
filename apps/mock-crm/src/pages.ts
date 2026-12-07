@@ -122,7 +122,7 @@ load();
     `<meta name="csrf-token" content="${csrf}">`,
   );
 
-export const newContactPage = (csrf: string) =>
+export const newContactPage = (csrf: string, apiPath = '/api/contacts') =>
   layout(
     'New contact',
     `<h1>New contact</h1>
@@ -138,7 +138,7 @@ export const newContactPage = (csrf: string) =>
 document.getElementById('f').addEventListener('submit', async (e) => {
   e.preventDefault();
   const body = { name: document.getElementById('name').value, email: document.getElementById('email').value, company: document.getElementById('company').value };
-  const r = await api('/api/contacts', { method: 'POST', body: JSON.stringify(body) });
+  const r = await api('${apiPath}', { method: 'POST', body: JSON.stringify(body) });
   const j = await r.json();
   document.getElementById('result').textContent = r.ok ? 'Saved contact #' + j.id : 'Error: ' + j.error;
 });

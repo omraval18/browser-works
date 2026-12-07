@@ -19,6 +19,8 @@ export class RunError extends Error {
     readonly retryable = false,
     /** Wait this long before a retry (from Retry-After). */
     readonly retryAfterMs?: number,
+    /** For a write: did the server apply it? (2xx with a changed answer shape = applied) */
+    readonly applied?: boolean,
   ) {
     super(message);
   }
