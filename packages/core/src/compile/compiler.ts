@@ -114,6 +114,16 @@ export async function compile(capture: Capture, opts: CompileOptions): Promise<C
         const chosen = new Set(pick.steps.map((s) => s.callId));
         // Keep pagination siblings of chosen calls, so the merge below still works.
         picked = candidates.filter((c) => chosen.has(c.tc.call.id) || picked.includes(c) && candidates.some((o) => chosen.has(o.tc.call.id) && pathKey(o.tc.call.url) === pathKey(c.tc.call.url)));
+        // Safety net: keep the read-check before each write even if the model left it out.
+        const heur = heuristicPick(candidates);
+        for (const w of picked.filter((c) => c.isWrite)) {
+          const bodyInputs = new Set(w.m.slots.filter((x) => x.source === 'input').map((x) => String(x.template)));
+          const guard = heur.filter((c) => !c.isWrite && c.tc.call.ts < w.tc.call.ts && c.m.slots.some((x) => x.source === 'input' && [...bodyInputs].some((b) => String(x.template).includes(b.slice(2, -2))))).pop();
+          if (guard && !picked.includes(guard)) {
+            picked = candidates.filter((c) => picked.includes(c) || c === guard);
+            notes.push(`added read-check ${guard.tc.call.id} the model left out`);
+          }
+        }
         modelNames = new Map(pick.steps.map((s) => [s.callId, { name: s.name, intent: s.intent }]));
         inputRenames = pick.inputs;
         modelOutputs = pick.outputs;

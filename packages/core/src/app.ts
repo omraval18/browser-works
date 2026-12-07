@@ -268,7 +268,7 @@ export class BrowserWorks {
         const fresh = structuredClone(rec.recipe);
         const list = fallbackKey ? fresh.ui.fallbacks[fallbackKey] : fresh.steps;
         const s = list?.find((x) => x.id === stepId);
-        if (s && s.kind === 'ui') s.locators.push(locator as never);
+        if (s && s.kind === 'ui' && !s.locators.some((l) => JSON.stringify(l) === JSON.stringify(locator))) s.locators.push(locator as never);
         await this.saveRecipe(fresh, { id: run.recipeId, note: `healed ${stepId}` });
       },
     };
