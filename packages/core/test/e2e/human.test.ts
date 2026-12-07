@@ -157,7 +157,8 @@ describe('secure input', () => {
     expect(ok.status).toBe(204);
     expect(await ok.text()).toBe(''); // never echoed back
     const otp = await waitOpenStep(explorationId, 'otp');
-    expect((await fetch(`${env.api.url}/runs/${explorationId}/human-steps/${otp.step.id}/secret`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${viewerToken}` }, body: JSON.stringify({ value: '774411' }) })).status).toBe(204);
+    const otpRes = await fetch(`${env.api.url}/runs/${explorationId}/human-steps/${otp.step.id}/secret`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${viewerToken}` }, body: JSON.stringify({ value: '774411' }) });
+    expect(otpRes.status, await otpRes.clone().text()).toBe(204);
     const { capture } = await exploring;
 
     // The login call was captured, redacted, and the compiler dropped it.

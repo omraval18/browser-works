@@ -98,7 +98,14 @@ export class HumanService {
     s.redactor.addSecret(value);
     const target = await resolveLocator(s.page, s.field.locators, 5000);
     if (!target) return 'field_missing';
-    await target.loc.fill(value);
+    // Chrome saves form field state for session restore and back/forward,
+    // except for password fields and fields with autocomplete=off.
+    // Pin the element first: the locator may match on the autocomplete attribute.
+    const el = await target.loc.elementHandle();
+    if (!el) return 'field_missing';
+    await el.evaluate((e) => e.setAttribute('autocomplete', 'off')).catch(() => {});
+    await el.fill(value);
+    await el.dispose();
     if (s.submit?.length) {
       const btn = await resolveLocator(s.page, s.submit, 3000);
       if (btn) await btn.loc.click();

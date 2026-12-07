@@ -187,7 +187,7 @@ export class BrowserWorks {
     return { ...safe, items, logs, humanSteps: steps };
   }
 
-  async waitRun(runId: string, timeoutMs = 120_000, until: (r: NonNullable<Awaited<ReturnType<BrowserWorks['getRun']>>>) => boolean = (r) => r.items.every((i) => TERMINAL.has(i.status))) {
+  async waitRun(runId: string, timeoutMs = 120_000, until: (r: NonNullable<Awaited<ReturnType<BrowserWorks['getRun']>>>) => boolean = (r) => r.items.every((i) => TERMINAL.has(i.status)) && ['succeeded', 'failed', 'partial', 'blocked'].includes(r.status)) {
     const deadline = Date.now() + timeoutMs;
     for (;;) {
       const r = await this.getRun(runId);

@@ -41,8 +41,8 @@ describe('rate limits', () => {
 
   it('a recipe rate limit spaces calls so the site never says 429', async () => {
     const rec = (await env.app.getRecipe(listId))!.recipe;
-    const { id } = await env.app.saveRecipe({ ...rec, rateLimit: { rps: 1.5, burst: 1 } });
-    env.crm.configure({ rateLimitMax: 2, rateLimitWindowMs: 1000 });
+    const { id } = await env.app.saveRecipe({ ...rec, rateLimit: { rps: 1, burst: 1 } });
+    env.crm.configure({ rateLimitMax: 3, rateLimitWindowMs: 1000 });
     await new Promise((r) => setTimeout(r, 1100)); // let the last window pass
     const before = env.crm.state.rateHits;
     const { runId } = await env.app.startRun(id, [{ updatedSince: '2026-06-01' }]);

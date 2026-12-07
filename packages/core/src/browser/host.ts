@@ -17,6 +17,16 @@ export function resolveExecutable(): string | undefined {
   return undefined;
 }
 
+/**
+ * Chrome's session-restore files can hold form field values. We do not need
+ * session restore (cookies live elsewhere), so delete them on open and close.
+ */
+export function clearSessionFiles(profileDir: string) {
+  for (const p of ['Default/Sessions', 'Default/Current Session', 'Default/Current Tabs', 'Default/Last Session', 'Default/Last Tabs']) {
+    fs.rmSync(path.join(profileDir, p), { recursive: true, force: true });
+  }
+}
+
 export const isHeadless = () => (process.env.BW_HEADLESS ? process.env.BW_HEADLESS === '1' : !process.env.DISPLAY);
 
 export class BrowserHost {
@@ -53,6 +63,7 @@ export class BrowserHost {
         JSON.stringify({ credentials_enable_service: false, profile: { password_manager_enabled: false }, autofill: { profile_enabled: false, credit_card_enabled: false } }),
       );
     }
+    clearSessionFiles(dir);
     const ctx = await chromium.launchPersistentContext(dir, {
       headless: isHeadless(),
       executablePath: resolveExecutable(),
@@ -70,6 +81,7 @@ export class BrowserHost {
     const ctx = this.contexts.get(profileId);
     this.contexts.delete(profileId);
     if (ctx) await (await ctx).close().catch(() => {});
+    clearSessionFiles(path.join(this.profilesDir, profileId.replace(/[^\w-]/g, '_')));
   }
 
   async closeAll() {
