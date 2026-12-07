@@ -44,8 +44,8 @@ describe('list contacts updated since a date', () => {
 
     const res = await compile(capture, { name: 'list-contacts', login: 'cred_demo' });
     recipe = res.recipe;
-    metrics.listLinkedPct = res.match.stats.linkedPct;
-    metrics.listMatch = res.match.stats;
+    metrics.listLinkedPct = res.stats.linkedPct;
+    metrics.listFields = res.stats;
     expect(recipe.inputs.map((i) => i.name)).toEqual(['updatedSince']);
     expect(recipe.steps).toHaveLength(1);
     const step = recipe.steps[0];
@@ -95,8 +95,8 @@ describe('create contact if the email is not present', () => {
       script: createContactScript({ name: 'Rosalind Franklin', email: 'rosalind@example.org', company: 'Kings' }),
     });
     const res = await compile(capture, { name: 'create-contact', login: 'cred_demo' });
-    metrics.createLinkedPct = res.match.stats.linkedPct;
-    metrics.createMatch = res.match.stats;
+    metrics.createLinkedPct = res.stats.linkedPct;
+    metrics.createFields = res.stats;
     const r = res.recipe;
     expect(r.inputs.map((i) => i.name).sort()).toEqual(['company', 'email', 'name']);
     expect(r.steps.map((s) => s.id)).toEqual(['find', 'create']);

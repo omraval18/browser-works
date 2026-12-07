@@ -60,6 +60,9 @@ export class BrowserHost {
       args: ['--no-first-run', '--no-default-browser-check', '--disable-features=PasswordManagerOnboarding,AutofillServerCommunication', '--password-store=basic', '--disable-session-crashed-bubble'],
     });
     ctx.setDefaultTimeout(15_000);
+    // tsx/esbuild "keepNames" wraps functions with __name(); functions we pass to
+    // page.evaluate need it to exist in the page.
+    await ctx.addInitScript('globalThis.__name = globalThis.__name || ((f) => f);');
     return ctx;
   }
 

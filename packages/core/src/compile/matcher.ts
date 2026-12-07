@@ -135,7 +135,7 @@ export function matchFields(capture: Capture, kept: TimelineCall[]): MatchResult
       }
     }
     // 2. earlier answer, most recent first
-    if (distinctive(value, key)) {
+    if (distinctive(value, location.startsWith('path.') ? 'id' : key)) {
       for (let i = prior.length - 1; i >= 0; i--) {
         const p = prior[i];
         if (p.responseBody.type !== 'json') continue;

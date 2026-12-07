@@ -33,6 +33,8 @@ export interface CompileResult {
   match: MatchResult;
   compiledBy: 'model' | 'heuristics';
   notes: string[];
+  /** Field-link stats over the calls the recipe uses (not page noise). */
+  stats: { slots: number; linked: number; constants: number; trivialConstants: number; linkedPct: number };
 }
 
 interface Candidate {
@@ -113,7 +115,9 @@ export async function compile(capture: Capture, opts: CompileOptions): Promise<C
       if (valid) {
         const chosen = new Set(pick.steps.map((s) => s.callId));
         // Keep pagination siblings of chosen calls, so the merge below still works.
-        picked = candidates.filter((c) => chosen.has(c.tc.call.id) || picked.includes(c) && candidates.some((o) => chosen.has(o.tc.call.id) && pathKey(o.tc.call.url) === pathKey(c.tc.call.url)));
+        picked = candidates.filter(
+          (c) => chosen.has(c.tc.call.id) || (picked.includes(c) && candidates.some((o) => chosen.has(o.tc.call.id) && o.tc.call.method === c.tc.call.method && o.tc.call.method === 'GET' && pathKey(o.tc.call.url) === pathKey(c.tc.call.url) && o.m.urlTemplate.replace(/[?&](page|p|offset)=[^&]*/, '') === c.m.urlTemplate.replace(/[?&](page|p|offset)=[^&]*/, ''))),
+        );
         // Safety net: keep the read-check before each write even if the model left it out.
         const heur = heuristicPick(candidates);
         for (const w of picked.filter((c) => c.isWrite)) {
@@ -134,6 +138,18 @@ export async function compile(capture: Capture, opts: CompileOptions): Promise<C
       notes.push(`model compile failed (${(e as Error).message}); used heuristics`);
     }
   }
+
+  const stats = { slots: 0, linked: 0, constants: 0, trivialConstants: 0, linkedPct: 100 };
+  for (const c of picked) {
+    for (const sl of c.m.slots) {
+      stats.slots++;
+      if (sl.source === 'constant') {
+        stats.constants++;
+        if (sl.trivial) stats.trivialConstants++;
+      } else stats.linked++;
+    }
+  }
+  if (stats.slots - stats.trivialConstants > 0) stats.linkedPct = Math.round((stats.linked / (stats.slots - stats.trivialConstants)) * 1000) / 10;
 
   // 2. Merge pagination siblings and duplicates.
   const groups: { lead: Candidate; pages: Candidate[]; pageParam?: string }[] = [];
@@ -289,11 +305,11 @@ export async function compile(capture: Capture, opts: CompileOptions): Promise<C
     ui: { fallbacks },
     session,
     rateLimit: opts.rateLimit,
-    meta: { captureId: capture.id, compiledBy, linkedPct: match.stats.linkedPct, compiledAt: new Date().toISOString() },
+    meta: { captureId: capture.id, compiledBy, linkedPct: stats.linkedPct, fieldStats: stats, compiledAt: new Date().toISOString() },
   });
   const problems = checkRecipeRules(recipe);
   if (problems.length) throw new Error(`compiled recipe breaks rules: ${problems.join('; ')}`);
-  return { recipe, timeline, match, compiledBy, notes };
+  return { recipe, timeline, match, compiledBy, notes, stats };
 }
 
 function heuristicPick(cands: Candidate[]): Candidate[] {

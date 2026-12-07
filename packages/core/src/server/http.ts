@@ -137,7 +137,7 @@ export function createApi(app: BrowserWorks) {
     if (!row) return c.json({ error: 'not_found' }, 404);
     const res = await compile(row.body as Capture, { name: b.name, login: b.login, model: b.useModel ? app.model : null });
     const saved = await app.saveRecipe(res.recipe);
-    return c.json({ ...saved, compiledBy: res.compiledBy, notes: res.notes, linkedPct: res.match.stats.linkedPct }, 201);
+    return c.json({ ...saved, compiledBy: res.compiledBy, notes: res.notes, linkedPct: res.stats.linkedPct }, 201);
   });
 
   return api;
