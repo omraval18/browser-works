@@ -1,0 +1,28 @@
+{
+  "name": "browser-works",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node scripts/test.mjs",
+    "test:unit": "vitest run --project unit",
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p apps/mock-crm --noEmit",
+    "demo": "tsx scripts/demo.ts",
+    "mock-crm": "tsx apps/mock-crm/src/main.ts",
+    "serve": "tsx packages/core/src/cli.ts serve",
+    "bw": "tsx packages/core/src/cli.ts",
+    "db:generate": "drizzle-kit generate --config packages/core/drizzle.config.ts"
+  },
+  "devDependencies": {
+    "@bw/core": "workspace:*",
+    "@bw/mock-crm": "workspace:*",
+    "@types/node": "^22.20.7",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

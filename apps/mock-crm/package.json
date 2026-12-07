@@ -1,0 +1,1 @@
+{"name":"@bw/mock-crm","private":true,"type":"module","main":"src/index.ts","exports":{".":"./src/index.ts"},"dependencies":{"@hono/node-server":"^1.19.19","hono":"^4.13.23"}}

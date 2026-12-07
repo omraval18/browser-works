@@ -1,0 +1,84 @@
+# Real open-source apps to try recipes against, on your machine.
+# Not used by the test suite. Start one at a time, for example:
+#   docker compose -f docker-compose.targets.yml up espocrm
+# Default logins are set below. Change them before you expose anything.
+services:
+  # EspoCRM: http://localhost:8081  (admin / admin-pass)
+  espocrm-db:
+    image: mariadb:11
+    environment:
+      MARIADB_ROOT_PASSWORD: root-pass
+      MARIADB_DATABASE: espocrm
+      MARIADB_USER: espocrm
+      MARIADB_PASSWORD: espocrm-pass
+    volumes: [espocrm-db:/var/lib/mysql]
+  espocrm:
+    image: espocrm/espocrm:latest
+    depends_on: [espocrm-db]
+    environment:
+      ESPOCRM_DATABASE_PLATFORM: Mysql
+      ESPOCRM_DATABASE_HOST: espocrm-db
+      ESPOCRM_DATABASE_USER: espocrm
+      ESPOCRM_DATABASE_PASSWORD: espocrm-pass
+      ESPOCRM_ADMIN_USERNAME: admin
+      ESPOCRM_ADMIN_PASSWORD: admin-pass
+      ESPOCRM_SITE_URL: http://localhost:8081
+    ports: ["8081:80"]
+    volumes: [espocrm:/var/www/html]
+
+  # Twenty CRM: http://localhost:3000  (sign up on first visit)
+  twenty-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: twenty
+      POSTGRES_PASSWORD: twenty-pass
+      POSTGRES_DB: default
+    volumes: [twenty-db:/var/lib/postgresql/data]
+  twenty-redis:
+    image: redis:7
+  twenty:
+    image: twentycrm/twenty:latest
+    depends_on: [twenty-db, twenty-redis]
+    environment:
+      NODE_PORT: "3000"
+      PG_DATABASE_URL: postgres://twenty:twenty-pass@twenty-db:5432/default
+      REDIS_URL: redis://twenty-redis:6379
+      SERVER_URL: http://localhost:3000
+      APP_SECRET: change-me-to-a-long-random-string
+      STORAGE_TYPE: local
+    ports: ["3000:3000"]
+  twenty-worker:
+    image: twentycrm/twenty:latest
+    depends_on: [twenty]
+    command: ["yarn", "worker:prod"]
+    environment:
+      PG_DATABASE_URL: postgres://twenty:twenty-pass@twenty-db:5432/default
+      REDIS_URL: redis://twenty-redis:6379
+      SERVER_URL: http://localhost:3000
+      APP_SECRET: change-me-to-a-long-random-string
+      STORAGE_TYPE: local
+      DISABLE_DB_MIGRATIONS: "true"
+
+  # OpenEMR: http://localhost:8082  (admin / pass)
+  openemr-db:
+    image: mariadb:11
+    environment:
+      MYSQL_ROOT_PASSWORD: root-pass
+    volumes: [openemr-db:/var/lib/mysql]
+  openemr:
+    image: openemr/openemr:latest
+    depends_on: [openemr-db]
+    environment:
+      MYSQL_HOST: openemr-db
+      MYSQL_ROOT_PASS: root-pass
+      MYSQL_USER: openemr
+      MYSQL_PASS: openemr-pass
+      OE_USER: admin
+      OE_PASS: pass
+    ports: ["8082:80"]
+
+volumes:
+  espocrm-db:
+  espocrm:
+  twenty-db:
+  openemr-db:
